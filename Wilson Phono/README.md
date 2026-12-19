@@ -20,6 +20,7 @@ Both modes are level-matched at 1 kHz.
 **How the knobs move (v1.1):**
 - **Gain and Load** fit all their steps into the first third of the turn, so each step is a short turn. Gain changes about every 7 % of the turn, Load about every 6 %. Past the first third the knob stays on the last step (50 dB / 330 pF).
 - **Mode, Subsonic and Mono** are two-position switches. All the way down = Color / Off; a small turn up (10 %) = Phono / On.
+- **On screen (v1.2):** Gain and Load show their step with a moving marker, e.g. `40 [--#--]`; the switches show `[#-] Off` / `[-#] On`. The MPC Sample's font only has plain keyboard characters, so this is drawn with `[`, `#` and `-`.
 - Projects saved with v1.0 load these five knobs at their defaults (40 dB, Ideal, Color, Off, Off).
 
 Built-in programs: Color (default), Color Warm, Color Hot, Phono Flat, Phono Mono.

@@ -149,18 +149,27 @@ public:
         (void)index; (void)plainValue;   // everything is read per block; nothing to do here (parameter 0 safe)
     }
 
-    // value text: the step or switch state the knob position selects
+    // value text: the step or switch state the knob position selects, drawn with plain ASCII
+    // (the MPC Sample's screen font has no other characters; anything else shows as dots).
+    //   steps:    "40 [--#--]"   the # moves along, like the stock source selector
+    //   switches: "[#-] Off"     / "[-#] On", like the stock two-position controls
     bool formatValue(int index, float plainValue, std::string& out) override
     {
-        static const char* kGainText[kGainSteps] = { "30 dB", "35 dB", "40 dB", "45 dB", "50 dB" };
-        static const char* kLoadText[kLoadSteps] = { "Ideal", "47 pF", "100 pF", "150 pF", "220 pF", "330 pF" };
+        static const char* kGainNum[kGainSteps] = { "30", "35", "40", "45", "50" };
+        static const char* kLoadNum[kLoadSteps] = { "ID", "47", "100", "150", "220", "330" };
+        auto segs = [](int lit, int n) {
+            std::string r = "[";
+            for (int i = 0; i < n; ++i) r += (i == lit ? '#' : '-');
+            return r + "]";
+        };
+        const bool on = isOn(plainValue);
         switch (index)
         {
-            case kGain:     out = kGainText[stepOf(plainValue, kGainSteps)]; return true;
-            case kLoad:     out = kLoadText[stepOf(plainValue, kLoadSteps)]; return true;
-            case kMode:     out = isOn(plainValue) ? "Phono" : "Color";      return true;
+            case kGain: { const int k = stepOf(plainValue, kGainSteps); out = std::string(kGainNum[k]) + " " + segs(k, kGainSteps); return true; }
+            case kLoad: { const int k = stepOf(plainValue, kLoadSteps); out = std::string(kLoadNum[k]) + " " + segs(k, kLoadSteps); return true; }
+            case kMode:     out = on ? "[-#] Phono" : "[#-] Color"; return true;
             case kSubsonic:
-            case kMono:     out = isOn(plainValue) ? "On" : "Off";           return true;
+            case kMono:     out = on ? "[-#] On" : "[#-] Off";      return true;
             default:        return false;
         }
     }
@@ -182,7 +191,7 @@ private:
         info.name = "Wilson Phono";
         info.vendor = "HUSS";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 1100;
+        info.version = 1200;
         info.isInstrument = false;
         info.numInputs = 2;
         info.numOutputs = 2;
