@@ -6,21 +6,19 @@
       "controls": [
         {
           "param": "Gain",
-          "widget": "knob",
-          "overlay": "menu"
+          "widget": "knob"
         },
         {
           "param": "Load",
-          "widget": "knob",
-          "overlay": "menu"
+          "widget": "knob"
         },
         {
           "param": "Mode",
-          "widget": "switch"
+          "widget": "knob"
         },
         {
           "param": "Output",
-          "widget": "fader"
+          "widget": "knob"
         }
       ]
     },
@@ -29,11 +27,11 @@
       "controls": [
         {
           "param": "Subsonic",
-          "widget": "switch"
+          "widget": "knob"
         },
         {
           "param": "Mono",
-          "widget": "switch"
+          "widget": "knob"
         },
         "empty",
         "empty"

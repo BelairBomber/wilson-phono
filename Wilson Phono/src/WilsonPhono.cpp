@@ -12,11 +12,11 @@
 //
 // Parameters (order and ids are permanent - append new ones at the end):
 //   0 Output    output trim, -24..+12 dB (parameter 0: the MPC nudges it on load; harmless)
-//   1 Gain      circuit gain 30/35/40/45/50 dB; 40 dB = unity at 1 kHz, higher drives the op-amps
-//   2 Load      cartridge loading: Ideal (no interaction) or 47..330 pF (treble rolloff / resonance)
-//   3 Mode      Color = flat (for phone / streamed / already-equalised audio), Phono = RIAA playback
-//   4 Subsonic  15 Hz 12 dB/oct high-pass
-//   5 Mono      sums left and right
+//   1 Gain      circuit gain 30/35/40/45/50 dB in the first third of the turn; 40 dB = unity at 1 kHz
+//   2 Load      cartridge loading Ideal, 47..330 pF, in the first third of the turn
+//   3 Mode      Color = flat, Phono = RIAA playback; flips to Phono after a small turn (10 %)
+//   4 Subsonic  15 Hz 12 dB/oct high-pass; on after a small turn (10 %)
+//   5 Mono      sums left and right; on after a small turn (10 %)
 //
 // MPC Sample knobs:  K1 Gain, K2 Load, K3 Output   |  SHIFT: K1 Mode, K2 Subsonic, K3 Mono
 
@@ -24,6 +24,7 @@
 #include "phono_dsp.h"
 
 #include <cmath>
+#include <string>
 
 namespace {
 
@@ -39,6 +40,22 @@ enum ParamIndex
 };
 
 constexpr int kMaxChannels = 2;
+
+// Knob layout (v1.1): the stepped knobs use only the first third of the turn, so each step
+// is a short turn; past that the knob stays on the last step. Switches flip at 10 %.
+constexpr int   kGainSteps = 5;
+constexpr int   kLoadSteps = 6;
+constexpr float kStepSpan  = 1.0f / 3.0f;
+constexpr float kSwitchAt  = 0.10f;
+constexpr float kOff = 0.0f, kOn = 0.25f;   // switch positions used by the built-in programs
+
+inline int stepOf(float pos, int steps)
+{
+    const int k = (int)(pos / (kStepSpan / (float)steps));
+    return k < 0 ? 0 : (k >= steps ? steps - 1 : k);
+}
+inline float stepCentre(int step, int steps) { return ((float)step + 0.5f) * kStepSpan / (float)steps; }
+inline bool  isOn(float pos) { return pos >= kSwitchAt; }
 
 struct Smoother
 {
@@ -56,18 +73,22 @@ public:
     WilsonPhono() : mpc::Plugin(makeInfo())
     {
         addParam(mpc::floatParam("output", "Output", -24.0f, 12.0f, 0.0f, "dB", 1));
-        addParam(mpc::choiceParam("gain", "Gain", { "30 dB", "35 dB", "40 dB", "45 dB", "50 dB" }, 2));
-        addParam(mpc::choiceParam("load", "Load", { "Ideal", "47 pF", "100 pF", "150 pF", "220 pF", "330 pF" }, 0));
-        addParam(mpc::choiceParam("mode", "Mode", { "Color", "Phono" }, 0));
-        addParam(mpc::boolParam("subsonic", "Subsonic", false));
-        addParam(mpc::boolParam("mono", "Mono", false));
+        // v1.1: Gain and Load step within the first third of the knob's turn, and the three
+        // switches flip after a small turn (10 %). They are plain 0..1 knobs to the host; the
+        // plugin turns the position into a step (see stepOf / isOn) and shows the step's text.
+        // New ids, so projects saved with v1.0 load these at their defaults instead of odd values.
+        addParam(mpc::floatParam("gain_k", "Gain", 0.0f, 1.0f, stepCentre(2, kGainSteps), "", 3));
+        addParam(mpc::floatParam("load_k", "Load", 0.0f, 1.0f, stepCentre(0, kLoadSteps), "", 3));
+        addParam(mpc::floatParam("mode_k", "Mode", 0.0f, 1.0f, 0.0f, "", 3));
+        addParam(mpc::floatParam("subsonic_k", "Subsonic", 0.0f, 1.0f, 0.0f, "", 3));
+        addParam(mpc::floatParam("mono_k", "Mono", 0.0f, 1.0f, 0.0f, "", 3));
 
-        //           Output  Gain Load Mode Sub  Mono
-        addProgram("Color",        {  0.0f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f });
-        addProgram("Color Warm",   { -5.0f, 3.0f, 4.0f, 0.0f, 0.0f, 0.0f });
-        addProgram("Color Hot",    {-10.0f, 4.0f, 5.0f, 0.0f, 1.0f, 0.0f });
-        addProgram("Phono Flat",   {  0.0f, 2.0f, 0.0f, 1.0f, 1.0f, 0.0f });
-        addProgram("Phono Mono",   {  0.0f, 2.0f, 2.0f, 1.0f, 1.0f, 1.0f });
+        //            Output  Gain                       Load                       Mode  Sub   Mono
+        addProgram("Color",      {  0.0f, stepCentre(2, kGainSteps), stepCentre(0, kLoadSteps), kOff, kOff, kOff });
+        addProgram("Color Warm", { -5.0f, stepCentre(3, kGainSteps), stepCentre(4, kLoadSteps), kOff, kOff, kOff });
+        addProgram("Color Hot",  {-10.0f, stepCentre(4, kGainSteps), stepCentre(5, kLoadSteps), kOff, kOn,  kOff });
+        addProgram("Phono Flat", {  0.0f, stepCentre(2, kGainSteps), stepCentre(0, kLoadSteps), kOn,  kOn,  kOff });
+        addProgram("Phono Mono", {  0.0f, stepCentre(2, kGainSteps), stepCentre(2, kLoadSteps), kOn,  kOn,  kOn  });
     }
 
     void prepare(double sampleRate, int maxBlockSize) override
@@ -83,7 +104,7 @@ public:
         for (auto& c : circuit_) { c.setSettings(readSettings()); c.reset(); }
         for (auto& o : os_) o.reset();
         output_.snap(dbToGain(get(kOutput)));
-        mono_.snap(getBool(kMono) ? 1.0f : 0.0f);
+        mono_.snap(isOn(get(kMono)) ? 1.0f : 0.0f);
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -95,7 +116,7 @@ public:
         const huss::Settings s = readSettings();
         for (auto& c : circuit_) c.setSettings(s);
         const float targetOut = dbToGain(get(kOutput));
-        const float targetMono = getBool(kMono) ? 1.0f : 0.0f;
+        const float targetMono = isOn(get(kMono)) ? 1.0f : 0.0f;
 
         for (int i = 0; i < n; ++i)
         {
@@ -128,14 +149,30 @@ public:
         (void)index; (void)plainValue;   // everything is read per block; nothing to do here (parameter 0 safe)
     }
 
+    // value text: the step or switch state the knob position selects
+    bool formatValue(int index, float plainValue, std::string& out) override
+    {
+        static const char* kGainText[kGainSteps] = { "30 dB", "35 dB", "40 dB", "45 dB", "50 dB" };
+        static const char* kLoadText[kLoadSteps] = { "Ideal", "47 pF", "100 pF", "150 pF", "220 pF", "330 pF" };
+        switch (index)
+        {
+            case kGain:     out = kGainText[stepOf(plainValue, kGainSteps)]; return true;
+            case kLoad:     out = kLoadText[stepOf(plainValue, kLoadSteps)]; return true;
+            case kMode:     out = isOn(plainValue) ? "Phono" : "Color";      return true;
+            case kSubsonic:
+            case kMono:     out = isOn(plainValue) ? "On" : "Off";           return true;
+            default:        return false;
+        }
+    }
+
 private:
     huss::Settings readSettings() const
     {
         huss::Settings s;
-        s.gainIndex = getInt(kGain);
-        s.loadIndex = getInt(kLoad);
-        s.phono = getInt(kMode) == 1;
-        s.subsonic = getBool(kSubsonic);
+        s.gainIndex = stepOf(get(kGain), kGainSteps);
+        s.loadIndex = stepOf(get(kLoad), kLoadSteps);
+        s.phono = isOn(get(kMode));
+        s.subsonic = isOn(get(kSubsonic));
         return s;
     }
 
@@ -145,7 +182,7 @@ private:
         info.name = "Wilson Phono";
         info.vendor = "HUSS";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 1000;
+        info.version = 1100;
         info.isInstrument = false;
         info.numInputs = 2;
         info.numOutputs = 2;
