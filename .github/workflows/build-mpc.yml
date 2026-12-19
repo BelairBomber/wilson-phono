@@ -1,0 +1,57 @@
+name: Build MPC plugin
+
+# Builds the Wilson Phono MPC plugin (by HUSS) with Akai's MPC Plugin Builder SDK
+# and uploads the ready-to-copy plugin folder (zip) as an artifact.
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  SDK_REF: 0e1866d2bb7d7527b4a1bde532aa754516bd0544   # inmusic-software/mpc-plugin-builder-sdk, 2026-12-15
+  PLUGIN: Wilson Phono
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+
+      - uses: actions/checkout@v4
+        with:
+          repository: inmusic-software/mpc-plugin-builder-sdk
+          ref: ${{ env.SDK_REF }}
+          path: sdk
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: DSP test (full path at 44.1 kHz)
+        run: |
+          cd "project/${PLUGIN}/tests"
+          g++ -O2 -std=c++17 -I../src test_dsp.cpp -o test_dsp
+          ./test_dsp
+
+      - name: Build for all MPCs (arm32 + arm64 + native) and validate
+        run: |
+          cp -r "project/${PLUGIN}" sdk/plugins/
+          cd sdk
+          python tools/build.py "plugins/${PLUGIN}"
+
+      - name: Host simulator test
+        run: |
+          cd sdk
+          .sdk-tools/host_sim "plugins/${PLUGIN}/build/native/wilson-phono.so" test
+
+      - name: Package
+        run: |
+          cd sdk
+          python tools/package.py "plugins/${PLUGIN}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wilson-Phono-MPC
+          path: sdk/plugins/${{ env.PLUGIN }}/dist/*.zip

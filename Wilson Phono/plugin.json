@@ -1,0 +1,47 @@
+{
+  "name": "Wilson Phono",
+  "manufacturer": "HUSS",
+  "version": "1.0.0",
+  "sdk-version": "1.2",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "H1CM",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "Wilson Phono",
+  "knobs": [
+    {
+      "parameter": 1,
+      "label": "Gain"
+    },
+    {
+      "parameter": 2,
+      "label": "Load"
+    },
+    {
+      "parameter": 0,
+      "label": "Output"
+    }
+  ],
+  "shiftKnobs": [
+    {
+      "parameter": 3,
+      "label": "Mode"
+    },
+    {
+      "parameter": 4,
+      "label": "Subsonic"
+    },
+    {
+      "parameter": 5,
+      "label": "Mono"
+    }
+  ],
+  "file32": "VST/wilson-phono-arm32.so",
+  "file64": "VST/wilson-phono-arm64.so",
+  "description": "Wilson Phono: a component-level model of a two-stage NE5532 moving-magnet phono stage. COLOR mode adds the circuit's op-amp saturation and cartridge loading to already-equalised audio (phones, streams); PHONO mode applies RIAA playback EQ to flat turntable transfers.",
+  "author": "HUSS",
+  "url": "",
+  "license": "MIT"
+}

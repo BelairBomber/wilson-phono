@@ -1,0 +1,165 @@
+// Wilson Phono - MPC insert effect by HUSS (MPC Sample: Knob FX / Input FX)
+//
+// A component-level model of the corrected two-stage NE5532 moving-magnet phono stage
+// (see Docs/corrected_schematic.svg in the desktop project), running at 2x the host rate.
+//
+// Signal flow, per channel:
+//   in -> 2x upsample -> [cartridge 500 mH into 47k || LOAD]
+//      -> U1A first stage: PHONO = RIAA 3180/318 us + 75 us pole, COLOR = flat, same level
+//      -> U1B gain stage (GAIN 30..50 dB, 40 dB = unity) -> U2A 15 Hz subsonic (SUBSONIC)
+//      -> op-amp rail clipping after every stage -> output coupling -> 2x downsample
+//      -> MONO sum -> OUTPUT trim -> out
+//
+// Parameters (order and ids are permanent - append new ones at the end):
+//   0 Output    output trim, -24..+12 dB (parameter 0: the MPC nudges it on load; harmless)
+//   1 Gain      circuit gain 30/35/40/45/50 dB; 40 dB = unity at 1 kHz, higher drives the op-amps
+//   2 Load      cartridge loading: Ideal (no interaction) or 47..330 pF (treble rolloff / resonance)
+//   3 Mode      Color = flat (for phone / streamed / already-equalised audio), Phono = RIAA playback
+//   4 Subsonic  15 Hz 12 dB/oct high-pass
+//   5 Mono      sums left and right
+//
+// MPC Sample knobs:  K1 Gain, K2 Load, K3 Output   |  SHIFT: K1 Mode, K2 Subsonic, K3 Mono
+
+#include "mpc_plugin.h"
+#include "phono_dsp.h"
+
+#include <cmath>
+
+namespace {
+
+enum ParamIndex
+{
+    kOutput = 0,
+    kGain,
+    kLoad,
+    kMode,
+    kSubsonic,
+    kMono,
+    kNumParams
+};
+
+constexpr int kMaxChannels = 2;
+
+struct Smoother
+{
+    float value = 0.0f;
+    float rate = 0.002f;
+    void snap(float v) { value = v; }
+    float next(float target) { value += rate * (target - value); return value; }
+};
+
+} // namespace
+
+class WilsonPhono : public mpc::Plugin
+{
+public:
+    WilsonPhono() : mpc::Plugin(makeInfo())
+    {
+        addParam(mpc::floatParam("output", "Output", -24.0f, 12.0f, 0.0f, "dB", 1));
+        addParam(mpc::choiceParam("gain", "Gain", { "30 dB", "35 dB", "40 dB", "45 dB", "50 dB" }, 2));
+        addParam(mpc::choiceParam("load", "Load", { "Ideal", "47 pF", "100 pF", "150 pF", "220 pF", "330 pF" }, 0));
+        addParam(mpc::choiceParam("mode", "Mode", { "Color", "Phono" }, 0));
+        addParam(mpc::boolParam("subsonic", "Subsonic", false));
+        addParam(mpc::boolParam("mono", "Mono", false));
+
+        //           Output  Gain Load Mode Sub  Mono
+        addProgram("Color",        {  0.0f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f });
+        addProgram("Color Warm",   { -5.0f, 3.0f, 4.0f, 0.0f, 0.0f, 0.0f });
+        addProgram("Color Hot",    {-10.0f, 4.0f, 5.0f, 0.0f, 1.0f, 0.0f });
+        addProgram("Phono Flat",   {  0.0f, 2.0f, 0.0f, 1.0f, 1.0f, 0.0f });
+        addProgram("Phono Mono",   {  0.0f, 2.0f, 2.0f, 1.0f, 1.0f, 1.0f });
+    }
+
+    void prepare(double sampleRate, int maxBlockSize) override
+    {
+        (void)maxBlockSize;
+        for (auto& c : circuit_) { c.setSettings(readSettings()); c.prepare(2.0 * sampleRate); }
+        for (auto& o : os_) o.prepare();
+        reset();
+    }
+
+    void reset() override
+    {
+        for (auto& c : circuit_) { c.setSettings(readSettings()); c.reset(); }
+        for (auto& o : os_) o.reset();
+        output_.snap(dbToGain(get(kOutput)));
+        mono_.snap(getBool(kMono) ? 1.0f : 0.0f);
+    }
+
+    void process(mpc::ProcessContext& ctx) override
+    {
+        const int n = ctx.numFrames;
+        const int numOut = mpc::clamp(ctx.numOutputs, 0, kMaxChannels);
+        if (numOut <= 0) return;
+
+        const huss::Settings s = readSettings();
+        for (auto& c : circuit_) c.setSettings(s);
+        const float targetOut = dbToGain(get(kOutput));
+        const float targetMono = getBool(kMono) ? 1.0f : 0.0f;
+
+        for (int i = 0; i < n; ++i)
+        {
+            float y[kMaxChannels] = { 0.0f, 0.0f };
+            for (int ch = 0; ch < numOut; ++ch)
+            {
+                // read before writing: inputs and outputs are usually the same buffer
+                const int inCh = ctx.numInputs > ch ? ch : ctx.numInputs - 1;
+                const float x = (ctx.inputs != nullptr && inCh >= 0 && ctx.inputs[inCh] != nullptr) ? ctx.inputs[inCh][i] : 0.0f;
+                float u0, u1;
+                os_[ch].upsample(x, u0, u1);
+                const float v0 = (float)circuit_[ch].process((double)u0);
+                const float v1 = (float)circuit_[ch].process((double)u1);
+                y[ch] = os_[ch].downsample(v0, v1);
+            }
+            const float m = mono_.next(targetMono);
+            if (numOut == 2 && m > 0.0f)
+            {
+                const float sum = 0.5f * (y[0] + y[1]);
+                y[0] += (sum - y[0]) * m;
+                y[1] += (sum - y[1]) * m;
+            }
+            const float g = output_.next(targetOut);
+            for (int ch = 0; ch < numOut; ++ch) ctx.outputs[ch][i] = y[ch] * g;
+        }
+    }
+
+    void parameterChanged(int index, float plainValue) override
+    {
+        (void)index; (void)plainValue;   // everything is read per block; nothing to do here (parameter 0 safe)
+    }
+
+private:
+    huss::Settings readSettings() const
+    {
+        huss::Settings s;
+        s.gainIndex = getInt(kGain);
+        s.loadIndex = getInt(kLoad);
+        s.phono = getInt(kMode) == 1;
+        s.subsonic = getBool(kSubsonic);
+        return s;
+    }
+
+    static mpc::PluginInfo makeInfo()
+    {
+        mpc::PluginInfo info;
+        info.name = "Wilson Phono";
+        info.vendor = "HUSS";
+        info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
+        info.version = 1000;
+        info.isInstrument = false;
+        info.numInputs = 2;
+        info.numOutputs = 2;
+        info.latencySamples = huss::Halfband2x::latencyBase();   // 63 samples (1.4 ms) from the oversampler
+        info.tailSamples = 4410;                                  // subsonic/coupling filters ring briefly
+        return info;
+    }
+
+    static constexpr char kUid[5] = "H1CM";
+    static float dbToGain(float dB) { return std::pow(10.0f, dB / 20.0f); }
+
+    huss::PhonoChannel circuit_[kMaxChannels];
+    huss::Halfband2x os_[kMaxChannels];
+    Smoother output_, mono_;
+};
+
+MPC_PLUGIN_ENTRY(WilsonPhono)

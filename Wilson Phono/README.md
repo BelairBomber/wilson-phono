@@ -1,0 +1,59 @@
+# Wilson Phono by HUSS (MPC edition)
+
+An insert effect for Akai MPC hardware, by HUSS (formerly "HUSS Test Phono Preamp"). It models a corrected two-stage NE5532 moving-magnet phono stage component by component (the schematic is in the desktop project, `Docs/corrected_schematic.svg`). On the **MPC Sample** it runs as a **Knob FX** or **Input FX** (firmware 1.4.0 or later).
+
+## Two modes
+
+- **Color** (default): the circuit with **flat** EQ. Use it on audio that is already mastered: your phone, streams, files, a mixer. You get the preamp's character, the NE5532 rail saturation when you push the gain, plus the cartridge-loading treble rolloff and resonance, and no muffled tone.
+- **Phono**: real **RIAA playback EQ** (within 0.03 dB from 20 Hz to 20 kHz). Use it only on a raw, flat transfer, i.e. a turntable recorded with no phono stage. On normal music it sounds boomy and dull, because that music already has the EQ.
+
+Both modes are level-matched at 1 kHz.
+
+## MPC Sample knobs
+
+| Knob | Normal | With SHIFT |
+|---|---|---|
+| K1 | **Gain**: 30 / 35 / 40 / 45 / 50 dB. 40 dB = unity; 45–50 dB drives the op-amps into saturation | **Mode**: Color / Phono |
+| K2 | **Load**: Ideal, 47, 100, 150, 220, 330 pF. Ideal = flat; bigger values = darker top with a resonant bump near 10 kHz | **Subsonic**: 15 Hz, 12 dB/oct rumble filter |
+| K3 | **Output**: −24 to +12 dB trim. Turn it down when Gain is up | **Mono**: sums L+R |
+
+Built-in programs: Color (default), Color Warm, Color Hot, Phono Flat, Phono Mono.
+
+**Sampling from your phone:** put Wilson Phono on **Input FX** in Color mode and sample through it. Or sample dry, put it on the pad as Knob FX, then use **Resample Pad / Flatten Pad** to print it.
+
+**Getting saturation:** set Gain to 45 or 50 dB and Output to −5 or −10 dB. Saturation starts about 8 dB above the input level that comes out at 0 dBFS with Gain at 40 dB, so loud input plus high gain is where it happens.
+
+## Install on the MPC Sample
+
+1. Put a microSD card in the MPC Sample and connect it to a computer with USB.
+2. On the MPC Sample, open **MIDI Config → Dev Enhancements (Beta)**. Turn on **Dev Enhancements (Beta)**, then **Custom Plug-In Support** (one-time).
+3. From the **Project** screen, enter **SD Card Access** mode. The card appears as a drive.
+4. Copy the whole folder `HUSS - VST - Wilson Phono` into a folder named exactly `VST2 Plugins` at the top of the card (create it if needed).
+5. Eject the card on the computer, then exit SD Card Access mode.
+6. **Wilson Phono** appears at the bottom of the **FX Select** list (and in Input FX).
+
+The same folder works on the other standalone MPCs (MPC OS 3.10.1+, with *Preferences → Enhancements (Beta) → External Plugin Support* on). There it gets a two-page touch UI.
+
+## Build
+
+Use the MPC Plugin SDK (https://github.com/inmusic-software/mpc-plugin-builder-sdk). Put this folder in the SDK's `plugins/` folder, then run:
+
+```
+python3 tools/build.py "plugins/Wilson Phono"
+python3 tools/package.py "plugins/Wilson Phono"
+```
+
+The first build downloads the Zig cross compiler (about 50 MB). The ready folder lands in `build/HUSS - VST - Wilson Phono/`, and the zip in `dist/`.
+
+Tests:
+- `tests/test_dsp.cpp` checks the full path at 44.1 kHz: oversampler, RIAA accuracy at every gain, Color flatness, level match, saturation bound, a parameter stress run.
+- The SDK's host simulator: `.sdk-tools/host_sim build/native/wilson-phono.so test`.
+
+## Technical notes
+
+- Runs at 88.2 kHz internally through a 127-tap linear-phase halfband FIR: 0.001 dB passband, −85 dB stopband.
+- **Latency:** 63 samples (1.4 ms), reported to the host.
+- The 75 µs RIAA pole is a biquad fitted for 88.2 kHz (error < 0.0001 dB).
+- **CPU:** about 0.9 % of a desktop core per instance in the host simulator. The ARM MPCs will be several times higher; it is designed to stay within a few percent there, but this has not been measured on hardware yet.
+- **Not on the MPC Sample:** the desktop plugin's photoreal faceplate. The MPC Sample has no plugin screen, only the six knobs.
+- **License:** MIT (the SDK framework is MIT too).
