@@ -5,6 +5,7 @@ name: Build MPC plugin
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 env:
@@ -14,6 +15,8 @@ env:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,3 +58,15 @@ jobs:
         with:
           name: Wilson-Phono-MPC
           path: sdk/plugins/${{ env.PLUGIN }}/dist/*.zip
+
+      # Also keep the finished zip on the 'builds' branch, so it can be fetched with plain git
+      - name: Publish to the builds branch
+        run: |
+          mkdir out
+          cp sdk/plugins/"${PLUGIN}"/dist/*.zip out/
+          cd out
+          git init -q
+          git checkout -q -b builds
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Build of ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" builds
