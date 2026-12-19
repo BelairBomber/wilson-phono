@@ -1,7 +1,7 @@
 {
   "name": "Wilson Phono",
   "manufacturer": "HUSS",
-  "version": "1.1.0",
+  "version": "1.1.9",
   "sdk-version": "1.2",
   "format": "vst2",
   "kind": "effect",

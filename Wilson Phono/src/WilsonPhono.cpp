@@ -149,18 +149,25 @@ public:
         (void)index; (void)plainValue;   // everything is read per block; nothing to do here (parameter 0 safe)
     }
 
-    // value text: the step or switch state the knob position selects
+    // value text: the step or switch state the knob position selects.
+    // GLYPH TEST BUILD: each knob shows a different segment style, to find out which
+    // characters the MPC Sample's screen font can display (UTF-8 text).
     bool formatValue(int index, float plainValue, std::string& out) override
     {
-        static const char* kGainText[kGainSteps] = { "30 dB", "35 dB", "40 dB", "45 dB", "50 dB" };
-        static const char* kLoadText[kLoadSteps] = { "Ideal", "47 pF", "100 pF", "150 pF", "220 pF", "330 pF" };
+        static const char* kGainNum[kGainSteps] = { "30", "35", "40", "45", "50" };
+        static const char* kLoadNum[kLoadSteps] = { "ID", "47", "100", "150", "220", "330" };
+        auto segs = [](int lit, int n, const char* on, const char* off) {
+            std::string r; for (int i = 0; i < n; ++i) r += (i == lit ? on : off); return r; };
+        const bool on = isOn(plainValue);
         switch (index)
         {
-            case kGain:     out = kGainText[stepOf(plainValue, kGainSteps)]; return true;
-            case kLoad:     out = kLoadText[stepOf(plainValue, kLoadSteps)]; return true;
-            case kMode:     out = isOn(plainValue) ? "Phono" : "Color";      return true;
-            case kSubsonic:
-            case kMono:     out = isOn(plainValue) ? "On" : "Off";           return true;
+            case kGain:     out = std::string(kGainNum[stepOf(plainValue, kGainSteps)]) + " "
+                                  + segs(stepOf(plainValue, kGainSteps), kGainSteps, "\u25A0", "\u25A1"); return true;   // filled / empty square
+            case kLoad:     out = std::string(kLoadNum[stepOf(plainValue, kLoadSteps)]) + " "
+                                  + segs(stepOf(plainValue, kLoadSteps), kLoadSteps, "\u2588", "\u2591"); return true;   // full block / light shade
+            case kMode:     out = on ? "\u25CB\u25CF Phono" : "\u25CF\u25CB Color"; return true;                       // circles
+            case kSubsonic: out = on ? "[-#] On" : "[#-] Off"; return true;                                             // plain ASCII
+            case kMono:     out = on ? "\u25AF\u25AE On" : "\u25AE\u25AF Off"; return true;                             // tall rectangles
             default:        return false;
         }
     }
@@ -182,7 +189,7 @@ private:
         info.name = "Wilson Phono";
         info.vendor = "HUSS";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 1100;
+        info.version = 1109;   // 1.1.9 glyph test build
         info.isInstrument = false;
         info.numInputs = 2;
         info.numOutputs = 2;
