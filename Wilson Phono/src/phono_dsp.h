@@ -96,6 +96,68 @@ inline double opampSaturate(double v)
     return v < 0 ? -y : y;
 }
 
+// Output ceiling (v1.3): leaves the signal alone up to -4 dBFS, then rounds the peaks off
+// smoothly (the same tanh knee as the op-amp rails) so pushing Output gives a warm, rounded
+// loudness instead of the MPC's hard clip at 0 dBFS. Two parts:
+//   OutputCeiling - runs at the 2x rate with first-order antiderivative anti-aliasing (ADAA),
+//                   so hard pushing on bright material does not fold harsh tones back down.
+//                   Peaks approach -1.5 dBFS.
+//   peakGuard     - at the host rate after the downsampler: catches the downsampler's small
+//                   overshoot (up to ~1 dB on squared-off waves). Untouched below -1 dBFS,
+//                   never above -0.2 dBFS.
+namespace ceiling_detail
+{
+    inline double knee(double v, double k, double c)
+    {
+        const double a = std::fabs(v);
+        if (a <= k) return v;
+        const double y = k + (c - k) * std::tanh((a - k) / (c - k));
+        return v < 0 ? -y : y;
+    }
+    inline double logCosh(double z)   // ln(cosh z) for z >= 0, without overflow
+    {
+        return z + std::log1p(std::exp(-2.0 * z)) - 0.69314718055994531;
+    }
+    // antiderivative of knee(): even, continuous, exact
+    inline double kneeIntegral(double v, double k, double c)
+    {
+        const double a = std::fabs(v);
+        if (a <= k) return 0.5 * a * a;
+        const double w = c - k;
+        return 0.5 * k * k + k * (a - k) + w * w * logCosh((a - k) / w);
+    }
+}
+
+struct OutputCeiling
+{
+    static constexpr double kKnee = 0.63095734448019325;   // -4 dBFS
+    static constexpr double kCeil = 0.84139514164519513;   // -1.5 dBFS
+
+    void reset() { prev = 0.0; prevF = 0.0; }
+
+    float process(float in)
+    {
+        using namespace ceiling_detail;
+        const double x = in;
+        const double F = kneeIntegral(x, kKnee, kCeil);
+        const double dx = x - prev;
+        double y;
+        if (std::fabs(dx) > 1e-6)
+            y = (F - prevF) / dx;
+        else
+            y = knee(0.5 * (x + prev), kKnee, kCeil);
+        prev = x; prevF = F;
+        return (float)y;
+    }
+
+    double prev = 0.0, prevF = 0.0;
+};
+
+inline float peakGuard(float v)
+{
+    return (float)ceiling_detail::knee(v, 0.89125093813374556 /* -1 dBFS */, 0.97723722095581067 /* -0.2 dBFS */);
+}
+
 struct Settings
 {
     int gainIndex = 2;      // 30..50 dB

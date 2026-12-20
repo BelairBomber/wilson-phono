@@ -7,11 +7,13 @@
 //   in -> 2x upsample -> [cartridge 500 mH into 47k || LOAD]
 //      -> U1A first stage: PHONO = RIAA 3180/318 us + 75 us pole, COLOR = flat, same level
 //      -> U1B gain stage (GAIN 30..50 dB, 40 dB = unity) -> U2A 15 Hz subsonic (SUBSONIC)
-//      -> op-amp rail clipping after every stage -> output coupling -> 2x downsample
-//      -> MONO sum -> OUTPUT trim -> out
+//      -> op-amp rail clipping after every stage -> output coupling
+//      -> OUTPUT trim -> warm ceiling (v1.3, anti-aliased) -> 2x downsample -> peak guard
+//      -> MONO sum -> out
 //
 // Parameters (order and ids are permanent - append new ones at the end):
-//   0 Output    output trim, -24..+12 dB (parameter 0: the MPC nudges it on load; harmless)
+//   0 Output    output trim, -24..+24 dB (v1.3; was +12), into a warm ceiling: untouched below -4 dBFS, never above -0.2 dBFS
+//               (parameter 0: the MPC nudges it on load; harmless)
 //   1 Gain      circuit gain 30/35/40/45/50 dB in the first third of the turn; 40 dB = unity at 1 kHz
 //   2 Load      cartridge loading Ideal, 47..330 pF, in the first third of the turn
 //   3 Mode      Color = flat, Phono = RIAA playback; flips to Phono after a small turn (10 %)
@@ -72,7 +74,7 @@ class WilsonPhono : public mpc::Plugin
 public:
     WilsonPhono() : mpc::Plugin(makeInfo())
     {
-        addParam(mpc::floatParam("output", "Output", -24.0f, 12.0f, 0.0f, "dB", 1));
+        addParam(mpc::floatParam("output", "Output", -24.0f, 24.0f, 0.0f, "dB", 1));
         // v1.1: Gain and Load step within the first third of the knob's turn, and the three
         // switches flip after a small turn (10 %). They are plain 0..1 knobs to the host; the
         // plugin turns the position into a step (see stepOf / isOn) and shows the step's text.
@@ -103,6 +105,7 @@ public:
     {
         for (auto& c : circuit_) { c.setSettings(readSettings()); c.reset(); }
         for (auto& o : os_) o.reset();
+        for (auto& c : ceiling_) c.reset();
         output_.snap(dbToGain(get(kOutput)));
         mono_.snap(isOn(get(kMono)) ? 1.0f : 0.0f);
     }
@@ -120,6 +123,7 @@ public:
 
         for (int i = 0; i < n; ++i)
         {
+            const float g = output_.next(targetOut);
             float y[kMaxChannels] = { 0.0f, 0.0f };
             for (int ch = 0; ch < numOut; ++ch)
             {
@@ -128,9 +132,10 @@ public:
                 const float x = (ctx.inputs != nullptr && inCh >= 0 && ctx.inputs[inCh] != nullptr) ? ctx.inputs[inCh][i] : 0.0f;
                 float u0, u1;
                 os_[ch].upsample(x, u0, u1);
-                const float v0 = (float)circuit_[ch].process((double)u0);
-                const float v1 = (float)circuit_[ch].process((double)u1);
-                y[ch] = os_[ch].downsample(v0, v1);
+                // output trim and the warm ceiling run oversampled, so the rounding adds no aliasing
+                const float v0 = ceiling_[ch].process((float)circuit_[ch].process((double)u0) * g);
+                const float v1 = ceiling_[ch].process((float)circuit_[ch].process((double)u1) * g);
+                y[ch] = huss::peakGuard(os_[ch].downsample(v0, v1));
             }
             const float m = mono_.next(targetMono);
             if (numOut == 2 && m > 0.0f)
@@ -139,8 +144,7 @@ public:
                 y[0] += (sum - y[0]) * m;
                 y[1] += (sum - y[1]) * m;
             }
-            const float g = output_.next(targetOut);
-            for (int ch = 0; ch < numOut; ++ch) ctx.outputs[ch][i] = y[ch] * g;
+            for (int ch = 0; ch < numOut; ++ch) ctx.outputs[ch][i] = y[ch];
         }
     }
 
@@ -191,7 +195,7 @@ private:
         info.name = "Wilson Phono";
         info.vendor = "HUSS";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 1200;
+        info.version = 1300;
         info.isInstrument = false;
         info.numInputs = 2;
         info.numOutputs = 2;
@@ -205,6 +209,7 @@ private:
 
     huss::PhonoChannel circuit_[kMaxChannels];
     huss::Halfband2x os_[kMaxChannels];
+    huss::OutputCeiling ceiling_[kMaxChannels];
     Smoother output_, mono_;
 };
 

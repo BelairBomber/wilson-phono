@@ -15,11 +15,12 @@ Both modes are level-matched at 1 kHz.
 |---|---|---|
 | K1 | **Gain**: 30 / 35 / 40 / 45 / 50 dB. 40 dB = unity; 45–50 dB drives the op-amps into saturation | **Mode**: Color / Phono |
 | K2 | **Load**: Ideal, 47, 100, 150, 220, 330 pF. Ideal = flat; bigger values = darker top with a resonant bump near 10 kHz | **Subsonic**: 15 Hz, 12 dB/oct rumble filter, Off / On |
-| K3 | **Output**: −24 to +12 dB trim. Turn it down when Gain is up | **Mono**: sums L+R, Off / On |
+| K3 | **Output**: −24 to +24 dB, into a warm ceiling just under the MPC's maximum. Turn it up for quiet samples | **Mono**: sums L+R, Off / On |
 
 **How the knobs move (v1.1):**
 - **Gain and Load** fit all their steps into the first third of the turn, so each step is a short turn. Gain changes about every 7 % of the turn, Load about every 6 %. Past the first third the knob stays on the last step (50 dB / 330 pF).
 - **Mode, Subsonic and Mono** are two-position switches. All the way down = Color / Off; a small turn up (10 %) = Phono / On.
+- **Louder (v1.3):** Output now goes to +24 dB (was +12). Peaks above −4 dBFS are rounded off warmly and never reach 0 dBFS, so turning Output up makes quiet samples louder without the MPC's harsh hard clip. Projects saved with v1.2 or earlier: check the Output knob, as the same knob position now means a different level.
 - **On screen (v1.2):** Gain and Load show their step with a moving marker, e.g. `40 [--#--]`; the switches show `[#-] Off` / `[-#] On`. The MPC Sample's font only has plain keyboard characters, so this is drawn with `[`, `#` and `-`.
 - Projects saved with v1.0 load these five knobs at their defaults (40 dB, Ideal, Color, Off, Off).
 
