@@ -1,0 +1,47 @@
+{
+  "kit": "amber",
+  "pages": [
+    {
+      "name": "PREAMP",
+      "controls": [
+        {
+          "param": "Gain",
+          "widget": "knob"
+        },
+        {
+          "param": "Load",
+          "widget": "knob"
+        },
+        {
+          "param": "Mode",
+          "widget": "knob"
+        },
+        {
+          "param": "Output",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "FILTERS",
+      "controls": [
+        {
+          "param": "Subsonic",
+          "widget": "knob"
+        },
+        {
+          "param": "Mono",
+          "widget": "knob"
+        },
+        "empty",
+        "empty"
+      ]
+    }
+  ],
+  "style": {
+    "background": "ff1c1c1e",
+    "accent": "ffe0a040",
+    "text": "ffffffff",
+    "muted": "ff8a8a8e"
+  }
+}

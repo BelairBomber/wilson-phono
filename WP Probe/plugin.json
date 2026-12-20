@@ -1,0 +1,47 @@
+{
+  "name": "Wilson Phono QOL Probe",
+  "manufacturer": "Belaire Electronics",
+  "version": "0.1.0",
+  "sdk-version": "1.2",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "H1CP",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "WP Probe",
+  "knobs": [
+    {
+      "parameter": 1,
+      "label": "Gain"
+    },
+    {
+      "parameter": 2,
+      "label": "Load"
+    },
+    {
+      "parameter": 0,
+      "label": "Output"
+    }
+  ],
+  "shiftKnobs": [
+    {
+      "parameter": 3,
+      "label": "Mode"
+    },
+    {
+      "parameter": 4,
+      "label": "Subsonic"
+    },
+    {
+      "parameter": 5,
+      "label": "Mono"
+    }
+  ],
+  "file32": "VST/wilson-phono-arm32.so",
+  "file64": "VST/wilson-phono-arm64.so",
+  "description": "Test build of The Wilson Phono Preamp Mark 1: same sound, but four knobs show read-only values from SampQOL 0.5.2 instead of their settings.",
+  "author": "Belaire Electronics",
+  "url": "",
+  "license": "MIT"
+}
