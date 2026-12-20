@@ -1,7 +1,7 @@
 {
-  "name": "Wilson Phono",
-  "manufacturer": "HUSS",
-  "version": "1.3.0",
+  "name": "The Wilson Phono Preamp Mark 1",
+  "manufacturer": "Belaire Electronics",
+  "version": "1.3.1",
   "sdk-version": "1.2",
   "format": "vst2",
   "kind": "effect",
@@ -40,8 +40,8 @@
   ],
   "file32": "VST/wilson-phono-arm32.so",
   "file64": "VST/wilson-phono-arm64.so",
-  "description": "Wilson Phono: a component-level model of a two-stage NE5532 moving-magnet phono stage. COLOR mode adds the circuit's op-amp saturation and cartridge loading to already-equalised audio (phones, streams); PHONO mode applies RIAA playback EQ to flat turntable transfers.",
-  "author": "HUSS",
+  "description": "The Wilson Phono Preamp Mark 1 by Belaire Electronics: a component-level model of a two-stage NE5532 moving-magnet phono stage. COLOR mode adds the circuit's op-amp saturation and cartridge loading to already-equalised audio (phones, streams); PHONO mode applies RIAA playback EQ to flat turntable transfers.",
+  "author": "Belaire Electronics",
   "url": "",
   "license": "MIT"
 }

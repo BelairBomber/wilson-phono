@@ -1,4 +1,4 @@
-// Wilson Phono - MPC insert effect by HUSS (MPC Sample: Knob FX / Input FX)
+// The Wilson Phono Preamp Mark 1 - MPC insert effect by Belaire Electronics (MPC Sample: Knob FX / Input FX)
 //
 // A component-level model of the corrected two-stage NE5532 moving-magnet phono stage
 // (see Docs/corrected_schematic.svg in the desktop project), running at 2x the host rate.
@@ -192,10 +192,10 @@ private:
     static mpc::PluginInfo makeInfo()
     {
         mpc::PluginInfo info;
-        info.name = "Wilson Phono";
-        info.vendor = "HUSS";
+        info.name = "The Wilson Phono Preamp Mark 1";
+        info.vendor = "Belaire Electronics";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 1300;
+        info.version = 1301;
         info.isInstrument = false;
         info.numInputs = 2;
         info.numOutputs = 2;

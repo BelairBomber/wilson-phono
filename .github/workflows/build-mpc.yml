@@ -1,6 +1,6 @@
 name: Build MPC plugin
 
-# Builds the Wilson Phono MPC plugin (by HUSS) with Akai's MPC Plugin Builder SDK
+# Builds The Wilson Phono Preamp Mark 1 (by Belaire Electronics), the MPC plugin, with Akai's MPC Plugin Builder SDK
 # and uploads the ready-to-copy plugin folder (zip) as an artifact.
 
 on:
@@ -47,7 +47,7 @@ jobs:
       - name: Host simulator test
         run: |
           cd sdk
-          .sdk-tools/host_sim "plugins/${PLUGIN}/build/native/wilson-phono.so" test
+          for so in "plugins/${PLUGIN}"/build/native/*.so; do .sdk-tools/host_sim "$so" test; done
 
       - name: Package
         run: |

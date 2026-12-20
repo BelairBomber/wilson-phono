@@ -1,6 +1,6 @@
-# Wilson Phono by HUSS (MPC edition)
+# The Wilson Phono Preamp Mark 1, by Belaire Electronics (MPC edition)
 
-An insert effect for Akai MPC hardware, by HUSS (formerly "HUSS Test Phono Preamp"). It models a corrected two-stage NE5532 moving-magnet phono stage component by component (the schematic is in the desktop project, `Docs/corrected_schematic.svg`). On the **MPC Sample** it runs as a **Knob FX** or **Input FX** (firmware 1.4.0 or later).
+An insert effect for Akai MPC hardware, by Belaire Electronics (formerly "Wilson Phono" by HUSS, and before that "HUSS Test Phono Preamp"). It models a corrected two-stage NE5532 moving-magnet phono stage component by component (the schematic is in the desktop project, `Docs/corrected_schematic.svg`). On the **MPC Sample** it runs as a **Knob FX** or **Input FX** (firmware 1.4.0 or later).
 
 ## Two modes
 
@@ -35,9 +35,10 @@ Built-in programs: Color (default), Color Warm, Color Hot, Phono Flat, Phono Mon
 1. Put a microSD card in the MPC Sample and connect it to a computer with USB.
 2. On the MPC Sample, open **MIDI Config → Dev Enhancements (Beta)**. Turn on **Dev Enhancements (Beta)**, then **Custom Plug-In Support** (one-time).
 3. From the **Project** screen, enter **SD Card Access** mode. The card appears as a drive.
-4. Copy the whole folder `HUSS - VST - Wilson Phono` into a folder named exactly `VST2 Plugins` at the top of the card (create it if needed).
-5. Eject the card on the computer, then exit SD Card Access mode.
-6. **Wilson Phono** appears at the bottom of the **FX Select** list (and in Input FX).
+4. Updating from v1.3.0 or earlier? First delete the old folder `HUSS - VST - Wilson Phono` from `VST2 Plugins`: the renamed plugin is the same plugin, and two copies would clash.
+5. Copy the whole folder `Belaire Electronics - VST - The Wilson Phono Preamp Mark 1` into a folder named exactly `VST2 Plugins` at the top of the card (create it if needed).
+6. Eject the card on the computer, then exit SD Card Access mode.
+7. **The Wilson Phono Preamp Mark 1** appears at the bottom of the **FX Select** list (and in Input FX).
 
 The same folder works on the other standalone MPCs (MPC OS 3.10.1+, with *Preferences → Enhancements (Beta) → External Plugin Support* on). There it gets a two-page touch UI.
 
@@ -50,7 +51,7 @@ python3 tools/build.py "plugins/Wilson Phono"
 python3 tools/package.py "plugins/Wilson Phono"
 ```
 
-The first build downloads the Zig cross compiler (about 50 MB). The ready folder lands in `build/HUSS - VST - Wilson Phono/`, and the zip in `dist/`.
+The first build downloads the Zig cross compiler (about 50 MB). The ready folder lands in `build/Belaire Electronics - VST - The Wilson Phono Preamp Mark 1/`, and the zip in `dist/`.
 
 Tests:
 - `tests/test_dsp.cpp` checks the full path at 44.1 kHz: oversampler, RIAA accuracy at every gain, Color flatness, level match, saturation bound, a parameter stress run.
